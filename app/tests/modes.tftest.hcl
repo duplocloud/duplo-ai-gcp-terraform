@@ -446,3 +446,34 @@ run "existing_storage_requires_ip_and_share" {
 
   expect_failures = [var.storage]
 }
+
+# First-run setup (DUPLOAI-5822): the chart seeds a keyless Vertex LLM provider that impersonates a dedicated service
+# account, which only the backend may impersonate.
+run "first_run_setup_vertex" {
+  command = apply
+
+  override_resource {
+    target = module.helpdesk.google_service_account.llm_vertex
+    values = { email = "hd-llm-vertex@acme-prod.iam.gserviceaccount.com", name = "projects/acme-prod/serviceAccounts/hd-llm-vertex@acme-prod.iam.gserviceaccount.com", member = "serviceAccount:hd-llm-vertex@acme-prod.iam.gserviceaccount.com" }
+  }
+
+  assert {
+    condition = yamldecode(module.helpdesk.values).firstRunSetup == {
+      activeDeadlineSeconds = 840
+      llm = { gcpVertex = {
+        projectId      = "acme-prod"
+        region         = "global"
+        serviceAccount = "hd-llm-vertex@acme-prod.iam.gserviceaccount.com"
+      } }
+    }
+    error_message = "The chart's first-run setup must get the Vertex project, region and service account, and a deadline under the 900 s helm_release timeout."
+  }
+  assert {
+    condition     = output.llm_vertex_service_account == "hd-llm-vertex@acme-prod.iam.gserviceaccount.com"
+    error_message = "The Vertex service account must be an output."
+  }
+  assert {
+    condition     = module.helpdesk.llm_vertex_grants == { project_role = "roles/aiplatform.user", token_creator = "serviceAccount:hd-backend@acme-prod.iam.gserviceaccount.com" }
+    error_message = "The Vertex service account calls Vertex, and only the backend may impersonate it."
+  }
+}
