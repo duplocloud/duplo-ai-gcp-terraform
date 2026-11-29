@@ -60,6 +60,8 @@ locals {
     length("${var.cluster_name}-${k}") <= 30 ? "${var.cluster_name}-${k}" : "${substr(var.cluster_name, 0, 30 - length(k) - 6)}-${substr(sha1(var.cluster_name), 0, 4)}-${k}"
   }
 
+  llm_vertex_sa_id = length("${var.cluster_name}-llm-vertex") <= 30 ? "${var.cluster_name}-llm-vertex" : "${substr(var.cluster_name, 0, 30 - 10 - 6)}-${substr(sha1(var.cluster_name), 0, 4)}-llm-vertex"
+
   extra_env = [{ name = "Authentication__LocalAdminEmail", value = var.local_admin_email }]
 
   rendered_values = templatefile("${path.module}/templates/values.yml.tftpl", {
@@ -95,6 +97,7 @@ locals {
     slack_helpdesk_default_agent     = var.slack_helpdesk_default_agent
     slack_helpdesk_default_workspace = var.slack_helpdesk_default_workspace
     slack_app_portals                = var.slack_app_portals
+    llm_vertex_sa                    = google_service_account.llm_vertex.email
   })
 
   # Secret values by key; they only reach Helm through set_sensitive.

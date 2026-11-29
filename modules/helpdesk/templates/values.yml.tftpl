@@ -150,3 +150,12 @@ upgrader:
     values:
       channels:
         initialChannel: hdst-stable
+# First-run setup (DUPLOAI-5822): seed a keyless Vertex LLM provider on a fresh install. The deadline stays under the
+# 900 s helm_release timeout (the chart's default fits Helm's 5m default).
+firstRunSetup:
+  activeDeadlineSeconds: 840
+  llm:
+    gcpVertex:
+      projectId: ${project_id}
+      region: global
+      serviceAccount: ${llm_vertex_sa}

@@ -57,3 +57,16 @@ output "values" {
   description = "The rendered Helm values (secrets are not in them; they go through set_sensitive)"
   value       = local.rendered_values
 }
+
+output "llm_vertex_service_account" {
+  description = "Service account the backend impersonates for the Vertex LLM provider (first-run setup)"
+  value       = google_service_account.llm_vertex.email
+}
+
+output "llm_vertex_grants" {
+  description = "What the Vertex service account may do, and who may impersonate it (for tests and audits)"
+  value = {
+    project_role  = google_project_iam_member.llm_vertex.role
+    token_creator = google_service_account_iam_member.llm_vertex_backend.member
+  }
+}

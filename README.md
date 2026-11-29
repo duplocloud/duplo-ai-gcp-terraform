@@ -65,7 +65,10 @@ state with `terraform_remote_state`.
   `duplo-helpdesk-tfstate-<project_id>`; any name works.
 - A DuploCloud AI license token (passed as `secrets.licensing_token`).
 - Vertex AI access in the project to the Anthropic Claude models DuploCloud AI uses (enable them in Vertex AI Model
-  Garden). The `platform` root enables the Vertex AI API.
+  Garden). The `platform` root enables the Vertex AI API. On a fresh install the chart's first-run setup creates a
+  Vertex LLM provider (`claude-sonnet-4-6`, `claude-opus-4-8`, `claude-haiku-4-5@20251001`) so the first ticket works.
+  It checks Claude answers first; if the models aren't enabled, its log (`kubectl logs -n <namespace>
+  job/<release>-first-run-setup`) says so and the install still succeeds without an LLM.
 - Google credentials for the target project with these roles:
 
 | Role | Needed for |
@@ -262,7 +265,7 @@ pools 40, service account IDs 30); a longer name keeps a short hash of the full 
 | Root | Outputs |
 |---|---|
 | `platform` | `name_prefix`, `network_name`, `vpc_id`, `subnet_id`, `pods_range_name`, `services_range_name`, `cluster_name`, `cluster_endpoint`, `cluster_ca_certificate`, `workload_pool`, `node_service_account`, `bucket_name`, `bucket_arn`, `userdata_bucket_name`, `userdata_bucket_arn`, `certificate_arn`, `certificate_map_name`, `certificate_validation_records`, `dns_zone_name`, `dns_zone_project`, `dns_mode` |
-| `app` | `helpdesk_url`, `load_balancer_hostname` (the Gateway IP), `dns_records` (A records to create when DNS is not managed), `storage_class_name`, `filestore_cleanup`, `release`, and the sensitive `secrets` and `generated` |
+| `app` | `helpdesk_url`, `load_balancer_hostname` (the Gateway IP), `dns_records` (A records to create when DNS is not managed), `storage_class_name`, `filestore_cleanup`, `release`, `llm_vertex_service_account` (the service account behind the Vertex LLM provider), and the sensitive `secrets` and `generated` |
 
 ## Destroying a deployment
 
@@ -290,7 +293,8 @@ gcloud compute network-endpoint-groups list --filter='network~/<cluster_name>-vp
   `roles/aiplatform.user` to call Vertex AI; the backend gets no project role, only object access to its two buckets.
   It reaches a customer's project by impersonating a service account listed in
   `helpdesk.values.backend_impersonate_service_accounts`.
-  Neither gets project-wide token creator.
+  Neither gets project-wide token creator. A dedicated `<cluster>-llm-vertex` service account (`roles/aiplatform.user`)
+  backs the Vertex LLM provider that first-run setup creates; only the backend may impersonate it.
 - HTTPS-only Gateway with a TLS 1.2+ `MODERN` SSL policy and a Google-managed certificate.
 - Hardened GKE: Shielded nodes on Container-Optimized OS, kubelet read-only port off, insecure RBAC bindings
   blocked, optional CMEK for Secrets (`cluster.values.cmek_key`), optional authorized networks.

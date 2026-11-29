@@ -52,3 +52,8 @@ output "filestore_cleanup" {
   description = "Filestore mode: a destroy keeps the Filestore instance (and its data, and its bill); this command lists it so it can be deleted (null in other modes)"
   value       = module.storage.filestore_cleanup
 }
+
+output "llm_vertex_service_account" {
+  description = "Service account the backend impersonates for the Vertex LLM provider that first-run setup creates"
+  value       = module.helpdesk.llm_vertex_service_account
+}
