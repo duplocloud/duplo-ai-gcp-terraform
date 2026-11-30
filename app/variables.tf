@@ -70,6 +70,15 @@ variable "helpdesk" {
     error_message = "helpdesk.values.namespace must be a Kubernetes name: lowercase letters, digits and '-', at most 63 characters."
   }
 
+  # The local admin signs in with this address: something@something, one @, no spaces, no commas (authSuperUsers is a
+  # list). No dot is required, so addresses earlier releases accepted (admin@corp) still plan. The agent's wizard has
+  # the same pattern: duplocloud-internal/duploai-agent-cloud-deployment, extensions/cloud-deployment/ui/gcp/helpdesk.yaml,
+  # compared by scripts/tests/test_build_layers.py::test_gcp_admin_email_pattern_matches_the_terraform_rule.
+  validation {
+    condition     = can(regex("^[^\\s@,]+@[^\\s@,]+$", try(coalesce(var.helpdesk.values.local_admin_email), "admin@example.com")))
+    error_message = "helpdesk.values.local_admin_email must be one email address such as admin@example.com (one @, no spaces or commas)."
+  }
+
   # Each entry becomes an IAM binding on projects/-/serviceAccounts/<email>: anything but a service account email breaks
   # it. Any Google service account domain: user-managed (iam.), Compute Engine (developer.) and App Engine (appspot.).
   validation {

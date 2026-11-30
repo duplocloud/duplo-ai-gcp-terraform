@@ -8,6 +8,15 @@ mock_provider "google" {
   mock_resource "google_compute_subnetwork" {
     defaults = { id = "projects/acme-prod/regions/us-central1/subnetworks/hd-vpc-nodes-usc1" }
   }
+  # An adopted subnet (data.google_compute_subnetwork.adopted) with the two ranges the existing_network runs pick.
+  mock_data "google_compute_subnetwork" {
+    defaults = {
+      secondary_ip_range = [
+        { range_name = "gke-pods", ip_cidr_range = "10.4.0.0/14", reserved_internal_range = "" },
+        { range_name = "gke-services", ip_cidr_range = "10.8.0.0/20", reserved_internal_range = "" },
+      ]
+    }
+  }
 }
 
 override_module {
@@ -38,7 +47,6 @@ variables {
   }
   network = { mode = "create", values = {}, provides = {} }
   cluster = { mode = "create", values = {}, provides = {} }
-  buckets = { mode = "create", values = {}, provides = {} }
   dns     = { mode = "managed", values = { dns_zone_name = "example-com" }, provides = {} }
 }
 
@@ -46,8 +54,12 @@ run "greenfield" {
   command = apply
 
   assert {
-    condition     = length(module.vpc) == 1 && length(module.gke) == 1 && length(module.gcs) == 1 && length(module.dns) == 1
+    condition     = length(module.vpc) == 1 && length(module.gke) == 1 && length(module.dns) == 1
     error_message = "Every layer is created in greenfield."
+  }
+  assert {
+    condition     = output.bucket_name == null && output.bucket_arn == null && output.userdata_bucket_name == null
+    error_message = "The buckets layer is gone; its outputs stay, always null."
   }
   assert {
     condition     = output.cluster_name == "hd-gke" && output.workload_pool == "acme-prod.svc.id.goog"
@@ -72,10 +84,8 @@ run "names_follow_the_aws_convention" {
       module.vpc[0].network_name == "hd-gke-vpc",
       module.vpc[0].services_range_name == "hd-gke-services",
       module.dns[0].certificate_map_name == "hd-gke-certmap",
-      output.bucket_name == "hd-helpdesk-acme-prod",
-      output.userdata_bucket_name == "hd-helpdesk-userdata-acme-prod",
     ])
-    error_message = "Resources are named <cluster_name>-<purpose>; buckets <deployment>-helpdesk[-userdata]-<project>."
+    error_message = "Resources are named <cluster_name>-<purpose>."
   }
 }
 
@@ -94,10 +104,8 @@ run "long_names_stay_within_gcp_limits" {
 
   assert {
     condition = alltrue([
-      length(output.userdata_bucket_name) <= 63,
       length(module.vpc[0].network_name) <= 63,
       length(module.dns[0].certificate_map_name) <= 63,
-      output.userdata_bucket_name != output.bucket_name,
     ])
     error_message = "Names over a GCP limit are shortened with a hash, never over the limit."
   }
@@ -143,8 +151,36 @@ run "existing_network_requires_picked_ranges" {
   expect_failures = [var.network]
 }
 
-run "existing_network_rejects_a_cleared_range" {
-  command = plan
+run "existing_network_with_one_range_leaves_services_to_gke" {
+  command = apply
+
+  variables {
+    network = {
+      mode   = "existing"
+      values = {}
+      provides = {
+        vpc_id              = "projects/acme-prod/global/networks/corp"
+        subnet_id           = "projects/acme-prod/regions/us-central1/subnetworks/corp-usc1"
+        pods_range_name     = "gke-pods"
+        services_range_name = "GKE_MANAGED"
+      }
+    }
+  }
+
+  # a subnet with a single secondary (alias IP) range
+  override_data {
+    target = data.google_compute_subnetwork.adopted[0]
+    values = { secondary_ip_range = [{ range_name = "gke-pods", ip_cidr_range = "172.16.0.0/12", reserved_internal_range = "" }] }
+  }
+
+  assert {
+    condition     = output.pods_range_name == "gke-pods" && output.services_range_name == null
+    error_message = "GKE_MANAGED leaves the Service range to GKE (no services_secondary_range_name)."
+  }
+}
+
+run "existing_network_without_a_service_range_leaves_it_to_gke" {
+  command = apply
 
   variables {
     network = {
@@ -159,7 +195,48 @@ run "existing_network_rejects_a_cleared_range" {
     }
   }
 
-  expect_failures = [var.network]
+  assert {
+    condition     = output.services_range_name == null
+    error_message = "An empty or null Service range is GKE-managed too."
+  }
+}
+
+run "existing_network_rejects_a_pod_range_the_subnet_does_not_have" {
+  command = plan
+
+  variables {
+    network = {
+      mode   = "existing"
+      values = {}
+      provides = {
+        vpc_id              = "projects/acme-prod/global/networks/corp"
+        subnet_id           = "projects/acme-prod/regions/us-central1/subnetworks/corp-usc1"
+        pods_range_name     = "gone-pods"
+        services_range_name = "gke-services"
+      }
+    }
+  }
+
+  expect_failures = [data.google_compute_subnetwork.adopted]
+}
+
+run "existing_network_rejects_a_range_the_subnet_does_not_have" {
+  command = plan
+
+  variables {
+    network = {
+      mode   = "existing"
+      values = {}
+      provides = {
+        vpc_id              = "projects/acme-prod/global/networks/corp"
+        subnet_id           = "projects/acme-prod/regions/us-central1/subnetworks/corp-usc1"
+        pods_range_name     = "gke-pods"
+        services_range_name = "gone-services"
+      }
+    }
+  }
+
+  expect_failures = [data.google_compute_subnetwork.adopted]
 }
 
 run "existing_network_rejects_one_range_for_both" {
@@ -290,20 +367,17 @@ run "existing_cluster_requires_its_network_id" {
   expect_failures = [var.cluster]
 }
 
-run "existing_buckets" {
-  command = apply
+# Inputs from a caller that still sends the removed buckets layer plan unchanged (the variable is ignored).
+run "a_buckets_layer_from_an_older_caller_is_ignored" {
+  command = plan
 
   variables {
-    buckets = {
-      mode     = "existing"
-      values   = {}
-      provides = { bucket_name = "corp-data", bucket_arn = "gs://corp-data" }
-    }
+    buckets = { mode = "create", values = { lifecycle_enabled = true }, provides = {} }
   }
 
   assert {
-    condition     = length(module.gcs) == 0 && output.bucket_name == "corp-data" && output.userdata_bucket_name == null
-    error_message = "Adopted buckets pass through; the user data bucket is optional."
+    condition     = output.bucket_name == null
+    error_message = "The buckets variable is accepted and ignored."
   }
 }
 

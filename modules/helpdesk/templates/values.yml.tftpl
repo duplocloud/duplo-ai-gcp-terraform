@@ -9,7 +9,8 @@ config:
   mongoDbDatabaseName: duplo-ai-helpdesk
   aiStudioIsMasterDisabled: true
   # Sign-in is the local admin only, who is also the one super user.
-  authSuperUsers: ${local_admin_email}
+  # JSON-quoted: a quote or other YAML character in the address can't break the document
+  authSuperUsers: ${jsonencode(local_admin_email)}
 backend:
 %{ if backend_image_tag != "" ~}
   image:

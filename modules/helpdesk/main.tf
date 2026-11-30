@@ -26,7 +26,6 @@ resource "helm_release" "helpdesk" {
     kubernetes_namespace_v1.this,
     google_service_account_iam_member.this,
     google_project_iam_member.workload,
-    google_storage_bucket_iam_member.backend,
     # First-run setup's Vertex check runs as soon as the release installs; give its grants a head start.
     google_project_iam_member.llm_vertex,
     google_service_account_iam_member.llm_vertex_backend,

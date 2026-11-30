@@ -80,20 +80,6 @@ variable "storage" {
   }
 }
 
-variable "bucket_name" {
-  description = "App data bucket the backend may use; empty grants nothing"
-  type        = string
-  default     = ""
-  nullable    = false
-}
-
-variable "userdata_bucket_name" {
-  description = "User data bucket the backend may use; empty grants nothing"
-  type        = string
-  default     = ""
-  nullable    = false
-}
-
 variable "dns_zone_name" {
   description = "Cloud DNS zone for the A records (managed DNS mode); empty skips them"
   type        = string

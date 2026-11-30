@@ -2,12 +2,11 @@
 
 DuploCloud AI is [DuploCloud](https://duplocloud.com)'s AI agent platform for DevOps: AI agents work tickets alongside
 your team, with a web interface and optional Slack integration. This repository is the OpenTofu / Terraform code
-that deploys DuploCloud AI into your own Google Cloud project: a VPC, a private GKE cluster, shared storage, Cloud
-Storage buckets, a Google-managed certificate with DNS, and the DuploCloud AI Helm release behind a Gateway API load
-balancer.
+that deploys DuploCloud AI into your own Google Cloud project: a VPC, a private GKE cluster, shared storage, a
+Google-managed certificate with DNS, and the DuploCloud AI Helm release behind a Gateway API load balancer.
 
 Every layer can be **created** or can **adopt** something you already have: an existing VPC and subnet,
-GKE cluster, Filestore instance, bucket or certificate map. Adopted resources are read, never modified, so
+GKE cluster, Filestore instance or certificate map. Adopted resources are read, never modified, so
 the same code serves a new project (greenfield) and one with an established platform (brownfield).
 
 You can use this repository on its own. DuploCloud's managed deployment tooling also uses this repository and
@@ -36,7 +35,6 @@ pins tagged releases. It follows the same layout, inputs and output names as the
 flowchart LR
   subgraph platform["platform root (Google Cloud APIs)"]
     vpc["network<br/>VPC, subnet, NAT"] --> gke["cluster<br/>GKE Standard"]
-    gcs["buckets<br/>Cloud Storage"]
     dns["dns<br/>certificate, map, records"]
   end
   subgraph app["app root (Kubernetes and Helm)"]
@@ -49,7 +47,6 @@ flowchart LR
 |---|---|---|---|---|
 | `network` | platform | `vpc` | VPC, node subnet with Pod and Service ranges, proxy-only subnet, Cloud Router and NAT, firewall | `vpc` |
 | `cluster` | platform | `gke` | Regional GKE Standard with private nodes, Workload Identity, Filestore CSI driver, node pool | `eks` |
-| `buckets` | platform | `gcs` | App-data and user-data buckets (uniform access, public access prevented) | `s3` |
 | `dns` | platform | `dns` | Certificate Manager certificate and map, DNS authorizations, Cloud DNS records | `dns` |
 | `storage` | app | `storage` | The Filestore StorageClass, or the NFS provisioner for an existing Filestore share (in-cluster NFS is the chart's) | `efs` + `addons` (shared files) |
 | `helpdesk` | app | `helpdesk` | Namespace, Workload Identity service accounts, gateway IP, SSL policy, A records, Helm release | `helpdesk` |
@@ -77,7 +74,7 @@ state with `terraform_remote_state`.
 | `roles/compute.admin` | VPC, subnets, router, NAT, firewall, reserved IP, SSL policy |
 | `roles/container.admin` | GKE cluster and node pool, Kubernetes and Helm resources (also on an adopted cluster) |
 | `roles/file.editor` | The Filestore instance the CSI driver creates (`filestore` storage mode) |
-| `roles/storage.admin` | DuploCloud AI buckets and their IAM |
+| `roles/storage.admin` | Only when upgrading a deployment from a release with the buckets layer: removing the backend's access to those buckets |
 | `roles/iam.serviceAccountAdmin` | Node and workload service accounts, Workload Identity bindings |
 | `roles/iam.serviceAccountUser` | Attaching the node service account to the node pool |
 | `roles/resourcemanager.projectIamAdmin` | Project IAM bindings for those service accounts |
@@ -131,7 +128,6 @@ app/                 root 2: everything created through the Kubernetes API (stat
 modules/
   vpc/               network layer
   gke/               cluster layer
-  gcs/               buckets layer
   dns/               dns layer
   storage/           storage layer
   helpdesk/          helpdesk layer; templates/values.yml.tftpl holds the Helm values
@@ -161,9 +157,8 @@ default.
 
 | Layer | Root | Modes | `provides` for adopt modes |
 |---|---|---|---|
-| `network` | platform | `create`, `existing` | `vpc_id` (the VPC; global), `subnet_id` (the node subnet in the region) and that subnet's `pods_range_name` and `services_range_name` (its secondary ranges; the subnet must already have both, since an adopted subnet is never modified) |
+| `network` | platform | `create`, `existing` | `vpc_id` (the VPC; global), `subnet_id` (the node subnet in the region) and that subnet's `pods_range_name` and, optionally, `services_range_name` (its secondary ranges; an adopted subnet is never modified). A subnet with only one secondary range uses it for Pods: leave `services_range_name` empty or set it to `GKE_MANAGED`, and GKE uses its own range for Services (34.118.224.0/20). The plan checks that the picked ranges exist on the subnet and differ. **Changing `services_range_name` between a named range and `GKE_MANAGED`/empty (either way) replaces a cluster this deployment created**, since GKE fixes a cluster's IP ranges at creation; review the plan |
 | `cluster` | platform | `create`, `existing` | `cluster_name`, `cluster_endpoint`, `cluster_ca_certificate`; optional `workload_pool`, `node_service_account`, `network_id` (the cluster's VPC, checked against `network`) |
-| `buckets` | platform | `create`, `existing` | `bucket_name`, `bucket_arn` (its `gs://` URL); optional `userdata_bucket_name`, `userdata_bucket_arn` |
 | `dns` | platform | `managed`, `certificate`, `external` | `certificate_map_name`, `certificate_arn` (the certificate ID); optional `certificate_validation_records`, `dns_zone_name`, `dns_zone_project` (for `certificate`) |
 | `storage` | app | `filestore`, `existing`, `incluster` | `filestore_ip`, `filestore_share` (for `existing`) |
 | `helpdesk` | app | `create` | none |
@@ -173,8 +168,8 @@ cluster needs `network.mode = "existing"` with the cluster's own VPC (a validati
 `cluster.provides.network_id` on another VPC), and an existing Filestore instance must be on that VPC.
 
 Output and `provides` names are shared with the AWS version of this stack where the concept is the same
-(`vpc_id`, `certificate_arn`, `bucket_arn`, `load_balancer_hostname`), even though the Google Cloud values are a
-network path, a certificate ID, a `gs://` URL and an IP address. Values that exist only on Google Cloud keep
+(`vpc_id`, `certificate_arn`, `load_balancer_hostname`), even though the Google Cloud values are a network path, a
+certificate ID and an IP address. Values that exist only on Google Cloud keep
 their own names.
 
 ### Other inputs
@@ -250,7 +245,6 @@ pools 40, service account IDs 30); a longer name keeps a short hash of the full 
 | GKE cluster | `<cluster_name>` |
 | Node pool | `<cluster_name>-default-np` |
 | Node service account | `<cluster_name>-node` |
-| Buckets | `<deployment>-helpdesk-<project>`, `<deployment>-helpdesk-userdata-<project>` |
 | Certificate and map | `<cluster_name>-cert`, `<cluster_name>-certmap` |
 | Certificate map entries | `<cluster_name>-certmap-helpdesk`, `<cluster_name>-certmap-xterm` |
 | DNS authorizations | `<cluster_name>-dnsauth-helpdesk`, `<cluster_name>-dnsauth-xterm` |
@@ -264,8 +258,17 @@ pools 40, service account IDs 30); a longer name keeps a short hash of the full 
 
 | Root | Outputs |
 |---|---|
-| `platform` | `name_prefix`, `network_name`, `vpc_id`, `subnet_id`, `pods_range_name`, `services_range_name`, `cluster_name`, `cluster_endpoint`, `cluster_ca_certificate`, `workload_pool`, `node_service_account`, `bucket_name`, `bucket_arn`, `userdata_bucket_name`, `userdata_bucket_arn`, `certificate_arn`, `certificate_map_name`, `certificate_validation_records`, `dns_zone_name`, `dns_zone_project`, `dns_mode` |
+| `platform` | `name_prefix`, `network_name`, `vpc_id`, `subnet_id`, `pods_range_name`, `services_range_name`, `cluster_name`, `cluster_endpoint`, `cluster_ca_certificate`, `workload_pool`, `node_service_account`, `certificate_arn`, `certificate_map_name`, `certificate_validation_records`, `dns_zone_name`, `dns_zone_project`, `dns_mode` |
+| | `bucket_name`, `bucket_arn`, `userdata_bucket_name`, `userdata_bucket_arn` stay for compatibility and are always null (the buckets layer was removed) |
 | `app` | `helpdesk_url`, `load_balancer_hostname` (the Gateway IP), `dns_records` (A records to create when DNS is not managed), `storage_class_name`, `filestore_cleanup`, `release`, `llm_vertex_service_account` (the service account behind the Vertex LLM provider), and the sensitive `secrets` and `generated` |
+
+## No Cloud Storage buckets
+
+DuploCloud AI on GKE uses no Cloud Storage bucket, so there is no `buckets` layer. The `buckets` input is still
+accepted and ignored. Buckets created by an earlier release are no longer managed, in two steps: the `platform`
+root's next plan forgets them (a `removed` block, nothing is deleted), and the `app` root's next plan removes the
+backend's access to them (needs `roles/storage.admin` once). Apply both roots, as usual, so no access is left behind. They keep their objects; delete them
+by hand once they are not needed (`<deployment>-helpdesk-<project>`, `<deployment>-helpdesk-userdata-<project>`).
 
 ## Destroying a deployment
 
@@ -290,7 +293,7 @@ gcloud compute network-endpoint-groups list --filter='network~/<cluster_name>-vp
 
 - Private nodes with no external IPs; egress through Cloud NAT. Custom-mode VPC with no default allow rules.
 - Workload Identity for every workload; no service account keys. The DuploCloud AI agent workload gets
-  `roles/aiplatform.user` to call Vertex AI; the backend gets no project role, only object access to its two buckets.
+  `roles/aiplatform.user` to call Vertex AI; the backend gets no project role and no bucket access.
   It reaches a customer's project by impersonating a service account listed in
   `helpdesk.values.backend_impersonate_service_accounts`.
   Neither gets project-wide token creator. A dedicated `<cluster>-llm-vertex` service account (`roles/aiplatform.user`)

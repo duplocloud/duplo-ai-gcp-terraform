@@ -17,19 +17,21 @@ variable "network" {
   description = "Network layer (module vpc)"
   type        = any
 
-  # An adopted network names the VPC, the node subnet and the subnet's Pod and Service ranges.
+  # An adopted network names the VPC, the node subnet and the subnet's Pod range. Its Service range is optional:
+  # empty or GKE_MANAGED leaves it to GKE (for a subnet with only one secondary range). Changing it later, between a
+  # named range and GKE_MANAGED/empty, replaces a cluster this deployment created (GKE fixes a cluster's ranges).
   validation {
     condition = try(var.network.mode, "") == "create" || alltrue([
-      for k in ["vpc_id", "subnet_id", "pods_range_name", "services_range_name"] : try(coalesce(var.network.provides[k]), "") != ""
+      for k in ["vpc_id", "subnet_id", "pods_range_name"] : try(coalesce(var.network.provides[k]), "") != ""
     ])
-    error_message = "network.mode \"existing\" needs network.provides.vpc_id, subnet_id, pods_range_name and services_range_name (the node subnet and its Pod and Service secondary ranges)."
+    error_message = "network.mode \"existing\" needs network.provides.vpc_id, subnet_id and pods_range_name (the node subnet and its Pod secondary range)."
   }
 
   validation {
-    # Missing ranges (absent, null or "") are reported by the validation above; this one only compares two picked ranges.
+    # A missing Pod range is reported by the validation above; this one only compares two picked ranges.
     condition = (try(var.network.mode, "") == "create" || try(coalesce(var.network.provides.pods_range_name), "") == ""
     || try(coalesce(var.network.provides.pods_range_name), "") != try(coalesce(var.network.provides.services_range_name), ""))
-    error_message = "network.provides.pods_range_name and services_range_name must be two different secondary ranges of the subnet."
+    error_message = "network.provides.pods_range_name and services_range_name must be two different secondary ranges of the subnet. A subnet with only one secondary range can leave the Service range to GKE: set services_range_name to \"GKE_MANAGED\" (or leave it empty)."
   }
 
   validation {
@@ -54,9 +56,13 @@ variable "cluster" {
   }
 }
 
+# Deprecated and ignored: DuploCloud AI on GKE uses no Cloud Storage bucket, so the buckets layer was removed. Kept
+# (with a default) so callers that still send it plan unchanged.
+# tflint-ignore: terraform_unused_declarations # deprecated and ignored on purpose, see above
 variable "buckets" {
-  description = "Object storage layer (module gcs)"
+  description = "Deprecated, ignored: the buckets layer was removed (DuploCloud AI on GKE uses no Cloud Storage bucket)"
   type        = any
+  default     = null
 }
 
 variable "dns" {

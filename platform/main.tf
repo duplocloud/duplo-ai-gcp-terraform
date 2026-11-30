@@ -3,7 +3,6 @@ locals {
 
   create_network = var.network.mode == "create"
   create_cluster = var.cluster.mode == "create"
-  create_buckets = var.buckets.mode == "create"
   create_dns     = contains(["managed", "external"], var.dns.mode)
 
   # Naming prefix for every created resource: <cluster_name>-<purpose>.
@@ -11,21 +10,20 @@ locals {
 
   # Each value comes from the module in create mode, otherwise from what the adopt mode provides. An adopted
   # subnet's Pod and Service ranges are the ones named in provides, never guessed from their names.
-  network_id          = local.create_network ? module.vpc[0].network_id : try(var.network.provides.vpc_id, null)
-  subnet_id           = local.create_network ? module.vpc[0].subnet_id : try(var.network.provides.subnet_id, null)
-  pods_range_name     = local.create_network ? module.vpc[0].pods_range_name : try(var.network.provides.pods_range_name, null)
-  services_range_name = local.create_network ? module.vpc[0].services_range_name : try(var.network.provides.services_range_name, null)
+  network_id      = local.create_network ? module.vpc[0].network_id : try(var.network.provides.vpc_id, null)
+  subnet_id       = local.create_network ? module.vpc[0].subnet_id : try(var.network.provides.subnet_id, null)
+  pods_range_name = local.create_network ? module.vpc[0].pods_range_name : try(var.network.provides.pods_range_name, null)
+  # An adopted subnet may have only one secondary range (for Pods): an empty Service range, or GKE_MANAGED (which
+  # can't be a range name: those are lowercase), leaves it to GKE, which then uses its own range for Services.
+  adopted_services_range = try(coalesce(var.network.provides.services_range_name), "")
+  services_range_name = (local.create_network ? module.vpc[0].services_range_name
+  : contains(["", "GKE_MANAGED"], local.adopted_services_range) ? null : local.adopted_services_range)
 
   gke_cluster_name       = local.create_cluster ? module.gke[0].cluster_name : try(var.cluster.provides.cluster_name, null)
   cluster_endpoint       = local.create_cluster ? module.gke[0].cluster_endpoint : try(var.cluster.provides.cluster_endpoint, null)
   cluster_ca_certificate = local.create_cluster ? module.gke[0].cluster_ca_certificate : try(var.cluster.provides.cluster_ca_certificate, null)
   workload_pool          = local.create_cluster ? module.gke[0].workload_pool : try(coalesce(var.cluster.provides.workload_pool), "${local.project_id}.svc.id.goog")
   node_service_account   = local.create_cluster ? module.gke[0].node_service_account : try(var.cluster.provides.node_service_account, "")
-
-  bucket_name          = local.create_buckets ? module.gcs[0].bucket_name : try(var.buckets.provides.bucket_name, null)
-  bucket_arn           = local.create_buckets ? module.gcs[0].bucket_url : try(var.buckets.provides.bucket_arn, null)
-  userdata_bucket_name = local.create_buckets ? module.gcs[0].userdata_bucket_name : try(var.buckets.provides.userdata_bucket_name, null)
-  userdata_bucket_arn  = local.create_buckets ? module.gcs[0].userdata_bucket_url : try(var.buckets.provides.userdata_bucket_arn, null)
 
   # An adopt mode may provide every DNS value; a missing optional value falls back to the try() default.
   certificate_arn                = local.create_dns ? module.dns[0].certificate_id : try(var.dns.provides.certificate_arn, null)
@@ -88,17 +86,33 @@ module "gke" {
   depends_on = [google_project_service.apis]
 }
 
-module "gcs" {
-  source = "../modules/gcs"
-  count  = local.create_buckets ? 1 : 0
+# The buckets layer is gone: DuploCloud AI on GKE never used its Cloud Storage buckets. Buckets an earlier release
+# created are forgotten, not deleted: they stay in the project with their objects (delete them by hand if unneeded).
+removed {
+  from = module.gcs
 
-  project_id                = local.project_id
-  deployment_name           = var.deployment.name
-  region                    = var.deployment.region
-  lifecycle_enabled         = try(var.buckets.values.lifecycle_enabled, null)
-  lifecycle_expiration_days = try(var.buckets.values.lifecycle_expiration_days, null)
+  lifecycle {
+    destroy = false
+  }
+}
 
-  depends_on = [google_project_service.apis]
+# An adopted subnet's secondary ranges: a picked range that doesn't exist (deleted, renamed, another subnet's) would
+# otherwise fail only at cluster creation. Read only when this deployment creates the cluster on the adopted subnet.
+# tflint-ignore: terraform_unused_declarations # read only for its postconditions
+data "google_compute_subnetwork" "adopted" {
+  count     = !local.create_network && local.create_cluster ? 1 : 0
+  self_link = "https://www.googleapis.com/compute/v1/${var.network.provides.subnet_id}"
+
+  lifecycle {
+    postcondition {
+      condition     = contains(self.secondary_ip_range[*].range_name, local.pods_range_name)
+      error_message = "The Pod range \"${local.pods_range_name}\" is not a secondary range of subnet ${var.network.provides.subnet_id} (it has: ${join(", ", self.secondary_ip_range[*].range_name)})."
+    }
+    postcondition {
+      condition     = local.services_range_name == null || contains(self.secondary_ip_range[*].range_name, coalesce(local.services_range_name, "-"))
+      error_message = "The Service range \"${coalesce(local.services_range_name, "-")}\" is not a secondary range of subnet ${var.network.provides.subnet_id} (it has: ${join(", ", self.secondary_ip_range[*].range_name)}). A subnet with only one secondary range can leave the Service range to GKE (GKE_MANAGED)."
+    }
+  }
 }
 
 module "dns" {

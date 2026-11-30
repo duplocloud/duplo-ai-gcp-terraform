@@ -18,8 +18,6 @@ locals {
     cluster_ca_certificate = try(local.platform_outputs.cluster_ca_certificate, "")
     workload_pool          = try(local.platform_outputs.workload_pool, "${var.deployment.account_id}.svc.id.goog")
     network_name           = try(local.platform_outputs.network_name, "")
-    bucket_name            = try(coalesce(local.platform_outputs.bucket_name), "")
-    userdata_bucket_name   = try(coalesce(local.platform_outputs.userdata_bucket_name), "")
     certificate_map_name   = try(local.platform_outputs.certificate_map_name, "")
     dns_mode               = try(local.platform_outputs.dns_mode, "")
     dns_zone_name          = try(local.platform_outputs.dns_zone_name, "")
@@ -68,8 +66,6 @@ module "helpdesk" {
   helpdesk_dns          = var.deployment.host
   helpdesk_xterm_dns    = var.deployment.xterm_host
   certificate_map_name  = local.platform.certificate_map_name
-  bucket_name           = local.platform.bucket_name
-  userdata_bucket_name  = local.platform.userdata_bucket_name
   dns_zone_name         = local.managed_dns ? local.platform.dns_zone_name : ""
   dns_zone_project      = local.platform.dns_zone_project
   secrets               = var.secrets
