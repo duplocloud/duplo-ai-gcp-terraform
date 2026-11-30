@@ -98,6 +98,7 @@ removed {
 
 # An adopted subnet's secondary ranges: a picked range that doesn't exist (deleted, renamed, another subnet's) would
 # otherwise fail only at cluster creation. Read only when this deployment creates the cluster on the adopted subnet.
+# tflint-ignore: terraform_unused_declarations # read only for its postconditions
 data "google_compute_subnetwork" "adopted" {
   count     = !local.create_network && local.create_cluster ? 1 : 0
   self_link = "https://www.googleapis.com/compute/v1/${var.network.provides.subnet_id}"

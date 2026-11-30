@@ -57,6 +57,7 @@ variable "cluster" {
 
 # Deprecated and ignored: DuploCloud AI on GKE uses no Cloud Storage bucket, so the buckets layer was removed. Kept
 # (with a default) so callers that still send it plan unchanged.
+# tflint-ignore: terraform_unused_declarations # deprecated and ignored on purpose, see above
 variable "buckets" {
   description = "Deprecated, ignored: the buckets layer was removed (DuploCloud AI on GKE uses no Cloud Storage bucket)"
   type        = any
