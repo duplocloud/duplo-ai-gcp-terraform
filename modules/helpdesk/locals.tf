@@ -9,7 +9,7 @@ locals {
   )
 
   # Project-level roles, the same grants as on AWS: the agent calls the model (Bedrock there, Vertex AI here); the
-  # backend has none, only its buckets (workload_identity.tf) and the service accounts it may impersonate. As on AWS,
+  # backend has none, only the service accounts it may impersonate (it uses no Cloud Storage bucket here). As on AWS,
   # a customer's own service account trusting the backend is what gates its access to that project. Token creator is
   # never granted project-wide (it would let a pod mint tokens for any service account, the deployer's included).
   workload_roles = {
@@ -35,8 +35,6 @@ locals {
       member          = google_service_account.workload["backend"].member
     } },
   )
-
-  buckets = compact([var.bucket_name, var.userdata_bucket_name])
 
   # <cluster_name>-<purpose> (63 characters max; longer names keep a hash of the full name).
   # The NFS StorageClass is cluster-scoped, so the per-deployment prefix also keeps it from colliding.

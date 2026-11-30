@@ -20,7 +20,7 @@ the same rules. Keep these properties so that existing deployments and that tool
 - **Layout**: `platform/`, `app/`, `modules/<module>/` at the repo root. Roots reference modules as
   `../modules/<module>`. Each root has `versions.tf`, `backend.tf` with an empty `backend "gcs" {}` block,
   `variables.tf`, `main.tf`, `outputs.tf`, `tests/`, and a committed `.terraform.lock.hcl`.
-- **Layers**: `network`, `cluster`, `buckets`, `dns` in `platform`; `storage`, `helpdesk` in `app`.
+- **Layers**: `network`, `cluster`, `dns` in `platform`; `storage`, `helpdesk` in `app`.
   Each is one root variable `{ mode, values, provides }`.
 - **Modes**: `dns` uses `managed` (Cloud DNS), `certificate` (adopt a certificate map) and `external`.
   `create` runs the layer's module (`count = 1`). An adopt mode runs it with `count = 0` and
@@ -53,7 +53,10 @@ Deliberate, so keep them unless the AWS repo changes too:
 - **Each module has its own `versions.tf`** with its `required_providers`, so a module can be tested on its own.
 - **CI also runs TFLint** (`.tflint.hcl`).
 - **Output and `provides` names** reuse the AWS names where the concept is the same (`vpc_id`, `certificate_arn`,
-  `bucket_arn`, `load_balancer_hostname`), even though the GCP values are not ARNs or hostnames.
+  `load_balancer_hostname`), even though the GCP values are not ARNs or hostnames.
+- **No `buckets` layer**: DuploCloud AI on GKE uses no Cloud Storage bucket. The `buckets` variable and the bucket
+  outputs stay (ignored / always null) so the removal is not a breaking change.
+- **An adopted subnet's Service range is optional** (`GKE_MANAGED` or empty): GKE then uses its own range for Services.
 
 ## Upgrade safety
 

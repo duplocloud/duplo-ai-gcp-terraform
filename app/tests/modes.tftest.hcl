@@ -22,8 +22,6 @@ override_data {
       cluster_ca_certificate = "Q0E="
       workload_pool          = "acme-prod.svc.id.goog"
       network_name           = "hd-vpc"
-      bucket_name            = "duplo-helpdesk-hd-acme-prod"
-      userdata_bucket_name   = "duplo-helpdesk-hd-userdata-acme-prod"
       certificate_map_name   = "certmap-hd-helpdesk"
       dns_mode               = "external"
       dns_zone_name          = ""
@@ -296,6 +294,39 @@ run "rejects_bad_namespace" {
   expect_failures = [var.helpdesk]
 }
 
+run "rejects_bad_admin_email" {
+  command = plan
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "admin@example" }, provides = {} }
+  }
+
+  expect_failures = [var.helpdesk]
+}
+
+run "rejects_an_admin_email_with_an_empty_domain_label" {
+  command = plan
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "admin@example..com" }, provides = {} }
+  }
+
+  expect_failures = [var.helpdesk]
+}
+
+run "accepts_an_admin_email_with_an_apostrophe_and_a_subdomain" {
+  command = plan
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "o'neil+ops@mail.example.co.uk" }, provides = {} }
+  }
+
+  assert {
+    condition     = strcontains(module.helpdesk.release_name, "duplo-ai-helpdesk")
+    error_message = "A valid address with an apostrophe and a subdomain plans."
+  }
+}
+
 run "rejects_bad_storage_mode" {
   command = plan
 
@@ -365,7 +396,8 @@ run "slack_backend" {
   }
 }
 
-run "adopted_bucket_without_arn" {
+# A platform state written before the buckets layer was removed still has its bucket outputs; the app root ignores them.
+run "platform_state_with_bucket_outputs_from_an_earlier_release" {
   command = plan
 
   override_data {
@@ -387,7 +419,7 @@ run "adopted_bucket_without_arn" {
 
   assert {
     condition     = strcontains(module.helpdesk.release_name, "duplo-ai-helpdesk")
-    error_message = "The app root plans with adopted buckets that have no ARN and no user data bucket."
+    error_message = "The app root plans against a platform state that still has the old bucket outputs."
   }
 }
 

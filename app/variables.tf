@@ -70,6 +70,13 @@ variable "helpdesk" {
     error_message = "helpdesk.values.namespace must be a Kubernetes name: lowercase letters, digits and '-', at most 63 characters."
   }
 
+  # The local admin signs in with this address: something@domain.tld, no spaces, one @, no empty domain label. The agent's
+  # wizard has the same pattern (ui/gcp/helpdesk.yaml there; a test compares them).
+  validation {
+    condition     = can(regex("^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)*\\.[^\\s@.]{2,}$", try(coalesce(var.helpdesk.values.local_admin_email), "admin@example.com")))
+    error_message = "helpdesk.values.local_admin_email must be an email address such as admin@example.com."
+  }
+
   # Each entry becomes an IAM binding on projects/-/serviceAccounts/<email>: anything but a service account email breaks
   # it. Any Google service account domain: user-managed (iam.), Compute Engine (developer.) and App Engine (appspot.).
   validation {

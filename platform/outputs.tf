@@ -53,24 +53,25 @@ output "node_service_account" {
   value       = local.node_service_account
 }
 
+# The buckets layer was removed; these stay (always null) because output names are part of the public interface.
 output "bucket_name" {
-  description = "App data bucket name"
-  value       = local.bucket_name
+  description = "Always null: the buckets layer was removed (DuploCloud AI on GKE uses no Cloud Storage bucket)"
+  value       = null
 }
 
 output "bucket_arn" {
-  description = "App data bucket URL (gs://...); the output name is shared with the AWS version of this stack"
-  value       = local.bucket_arn
+  description = "Always null: the buckets layer was removed; the output name is shared with the AWS version of this stack"
+  value       = null
 }
 
 output "userdata_bucket_name" {
-  description = "User data bucket name"
-  value       = local.userdata_bucket_name
+  description = "Always null: the buckets layer was removed"
+  value       = null
 }
 
 output "userdata_bucket_arn" {
-  description = "User data bucket URL (gs://...); the output name is shared with the AWS version of this stack"
-  value       = local.userdata_bucket_arn
+  description = "Always null: the buckets layer was removed"
+  value       = null
 }
 
 output "certificate_arn" {

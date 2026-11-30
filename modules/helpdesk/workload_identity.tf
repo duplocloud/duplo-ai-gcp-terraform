@@ -22,15 +22,6 @@ resource "google_project_iam_member" "workload" {
   member  = google_service_account.workload[each.value.workload].member
 }
 
-# Backend reads and writes the DuploCloud AI buckets.
-resource "google_storage_bucket_iam_member" "backend" {
-  for_each = toset(local.buckets)
-
-  bucket = each.value
-  role   = "roles/storage.objectAdmin"
-  member = google_service_account.workload["backend"].member
-}
-
 # First-run setup (DUPLOAI-5822): the keyless Vertex LLM provider the chart seeds impersonates this account, the way
 # the AWS stack's backend assumes a dedicated Bedrock role. Only the backend may impersonate it.
 resource "google_service_account" "llm_vertex" {
