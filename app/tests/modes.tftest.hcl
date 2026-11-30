@@ -204,6 +204,11 @@ run "local_admin_signs_in" {
     )
     error_message = "The local admin is the only sign-in: no Google or Microsoft client IDs in the values."
   }
+
+  assert {
+    condition     = yamldecode(module.helpdesk.values).duploAgent.securityContext == { appArmorProfile = { type = "Unconfined" } }
+    error_message = "the agent container runs AppArmor-unconfined so its bwrap sandbox can mount"
+  }
 }
 
 run "generated_and_secret_outputs" {

@@ -50,6 +50,12 @@ duploAgent:
     name: ${agent_ksa}
     annotations:
       iam.gke.io/gcp-service-account: ${agent_gsa}
+  # GKE's Container-Optimized OS runs AppArmor, and containerd's default profile denies the mounts the
+  # agent's bwrap sandbox makes ("bwrap: Failed to make / slave: Permission denied").
+  # Helm merges this into the chart's securityContext, keeping its capabilities and seccomp.
+  securityContext:
+    appArmorProfile:
+      type: Unconfined
   extraEnv:
     - name: CLOUD_PROVIDER
       value: GCP
