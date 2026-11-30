@@ -201,6 +201,25 @@ run "existing_network_without_a_service_range_leaves_it_to_gke" {
   }
 }
 
+run "existing_network_rejects_a_pod_range_the_subnet_does_not_have" {
+  command = plan
+
+  variables {
+    network = {
+      mode   = "existing"
+      values = {}
+      provides = {
+        vpc_id              = "projects/acme-prod/global/networks/corp"
+        subnet_id           = "projects/acme-prod/regions/us-central1/subnetworks/corp-usc1"
+        pods_range_name     = "gone-pods"
+        services_range_name = "gke-services"
+      }
+    }
+  }
+
+  expect_failures = [data.google_compute_subnetwork.adopted]
+}
+
 run "existing_network_rejects_a_range_the_subnet_does_not_have" {
   command = plan
 

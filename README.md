@@ -157,7 +157,7 @@ default.
 
 | Layer | Root | Modes | `provides` for adopt modes |
 |---|---|---|---|
-| `network` | platform | `create`, `existing` | `vpc_id` (the VPC; global), `subnet_id` (the node subnet in the region) and that subnet's `pods_range_name` and, optionally, `services_range_name` (its secondary ranges; an adopted subnet is never modified). A subnet with only one secondary range uses it for Pods: leave `services_range_name` empty or set it to `GKE_MANAGED`, and GKE uses its own range for Services (34.118.224.0/20). The plan checks that the picked ranges exist on the subnet and differ |
+| `network` | platform | `create`, `existing` | `vpc_id` (the VPC; global), `subnet_id` (the node subnet in the region) and that subnet's `pods_range_name` and, optionally, `services_range_name` (its secondary ranges; an adopted subnet is never modified). A subnet with only one secondary range uses it for Pods: leave `services_range_name` empty or set it to `GKE_MANAGED`, and GKE uses its own range for Services (34.118.224.0/20). The plan checks that the picked ranges exist on the subnet and differ. **Changing `services_range_name` between a named range and `GKE_MANAGED`/empty (either way) replaces a cluster this deployment created**, since GKE fixes a cluster's IP ranges at creation; review the plan |
 | `cluster` | platform | `create`, `existing` | `cluster_name`, `cluster_endpoint`, `cluster_ca_certificate`; optional `workload_pool`, `node_service_account`, `network_id` (the cluster's VPC, checked against `network`) |
 | `dns` | platform | `managed`, `certificate`, `external` | `certificate_map_name`, `certificate_arn` (the certificate ID); optional `certificate_validation_records`, `dns_zone_name`, `dns_zone_project` (for `certificate`) |
 | `storage` | app | `filestore`, `existing`, `incluster` | `filestore_ip`, `filestore_share` (for `existing`) |
@@ -265,8 +265,9 @@ pools 40, service account IDs 30); a longer name keeps a short hash of the full 
 ## No Cloud Storage buckets
 
 DuploCloud AI on GKE uses no Cloud Storage bucket, so there is no `buckets` layer. The `buckets` input is still
-accepted and ignored. Buckets created by an earlier release are no longer managed: the next plan forgets them (a
-`removed` block, nothing is deleted) and removes the backend's access to them. They keep their objects; delete them
+accepted and ignored. Buckets created by an earlier release are no longer managed, in two steps: the `platform`
+root's next plan forgets them (a `removed` block, nothing is deleted), and the `app` root's next plan removes the
+backend's access to them (needs `roles/storage.admin` once). Apply both roots, as usual, so no access is left behind. They keep their objects; delete them
 by hand once they are not needed (`<deployment>-helpdesk-<project>`, `<deployment>-helpdesk-userdata-<project>`).
 
 ## Destroying a deployment

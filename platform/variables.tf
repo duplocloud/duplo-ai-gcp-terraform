@@ -18,7 +18,8 @@ variable "network" {
   type        = any
 
   # An adopted network names the VPC, the node subnet and the subnet's Pod range. Its Service range is optional:
-  # empty or GKE_MANAGED leaves it to GKE (for a subnet with only one secondary range).
+  # empty or GKE_MANAGED leaves it to GKE (for a subnet with only one secondary range). Changing it later, between a
+  # named range and GKE_MANAGED/empty, replaces a cluster this deployment created (GKE fixes a cluster's ranges).
   validation {
     condition = try(var.network.mode, "") == "create" || alltrue([
       for k in ["vpc_id", "subnet_id", "pods_range_name"] : try(coalesce(var.network.provides[k]), "") != ""

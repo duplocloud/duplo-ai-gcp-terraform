@@ -298,17 +298,30 @@ run "rejects_bad_admin_email" {
   command = plan
 
   variables {
-    helpdesk = { mode = "create", values = { local_admin_email = "admin@example" }, provides = {} }
+    helpdesk = { mode = "create", values = { local_admin_email = "ad min@example.com" }, provides = {} }
   }
 
   expect_failures = [var.helpdesk]
 }
 
-run "rejects_an_admin_email_with_an_empty_domain_label" {
+run "accepts_an_admin_email_without_a_dot_as_earlier_releases_did" {
   command = plan
 
   variables {
-    helpdesk = { mode = "create", values = { local_admin_email = "admin@example..com" }, provides = {} }
+    helpdesk = { mode = "create", values = { local_admin_email = "admin@corp" }, provides = {} }
+  }
+
+  assert {
+    condition     = yamldecode(module.helpdesk.values).config.authSuperUsers == "admin@corp"
+    error_message = "A deployment saved with admin@corp keeps planning after the upgrade."
+  }
+}
+
+run "rejects_two_admin_emails_in_one" {
+  command = plan
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "ops,root@example.com" }, provides = {} }
   }
 
   expect_failures = [var.helpdesk]
@@ -318,12 +331,12 @@ run "accepts_an_admin_email_with_an_apostrophe_and_a_subdomain" {
   command = plan
 
   variables {
-    helpdesk = { mode = "create", values = { local_admin_email = "o'neil+ops@mail.example.co.uk" }, provides = {} }
+    helpdesk = { mode = "create", values = { local_admin_email = "'o'neil+ops@mail.example.co.uk" }, provides = {} }
   }
 
   assert {
-    condition     = strcontains(module.helpdesk.release_name, "duplo-ai-helpdesk")
-    error_message = "A valid address with an apostrophe and a subdomain plans."
+    condition     = yamldecode(module.helpdesk.values).config.authSuperUsers == "'o'neil+ops@mail.example.co.uk"
+    error_message = "The address reaches the Helm values intact, a leading quote included (it is JSON-quoted there)."
   }
 }
 
