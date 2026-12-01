@@ -12,6 +12,7 @@ mock_provider "google" {
 mock_provider "helm" {}
 mock_provider "kubernetes" {}
 mock_provider "random" {}
+mock_provider "time" {}
 
 override_data {
   target = data.terraform_remote_state.platform
@@ -203,6 +204,11 @@ run "local_admin_signs_in" {
       && !can(yamldecode(module.helpdesk.values).secrets)
     )
     error_message = "The local admin is the only sign-in: no Google or Microsoft client IDs in the values."
+  }
+
+  assert {
+    condition     = yamldecode(module.helpdesk.values).duploAgent.securityContext == { appArmorProfile = { type = "Unconfined" } }
+    error_message = "the agent container runs AppArmor-unconfined so its bwrap sandbox can mount"
   }
 }
 
@@ -520,5 +526,29 @@ run "first_run_setup_vertex" {
   assert {
     condition     = module.helpdesk.llm_vertex_grants == { project_role = "roles/aiplatform.user", token_creator = "serviceAccount:hd-backend@acme-prod.iam.gserviceaccount.com" }
     error_message = "The Vertex service account calls Vertex, and only the backend may impersonate it."
+  }
+}
+
+# GKE deletes the Gateway's load balancer some minutes after the Helm release goes. The SSL policy can only be
+# deleted once the load balancer's HTTPS proxy is gone, so a destroy waits in between.
+run "destroy_waits_for_the_gateway_load_balancer" {
+  command = plan
+
+  assert {
+    condition     = module.helpdesk.gateway_lb_cleanup_wait == "5m"
+    error_message = "the destroy waits 5 minutes between the Helm release and the SSL policy"
+  }
+}
+
+run "destroy_wait_is_set_from_helpdesk_values" {
+  command = plan
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "admin@example.com", gateway_destroy_wait = "2m" }, provides = {} }
+  }
+
+  assert {
+    condition     = module.helpdesk.gateway_lb_cleanup_wait == "2m"
+    error_message = "helpdesk.values.gateway_destroy_wait reaches the module"
   }
 }

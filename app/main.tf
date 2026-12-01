@@ -76,6 +76,7 @@ module "helpdesk" {
   release_name                         = try(var.helpdesk.values.release_name, null)
   namespace                            = try(var.helpdesk.values.namespace, null)
   chart_version                        = try(var.helpdesk.values.chart_version, null)
+  gateway_destroy_wait                 = try(var.helpdesk.values.gateway_destroy_wait, null)
   local_admin_email                    = try(var.helpdesk.values.local_admin_email, null)
   backend_image_tag                    = try(var.helpdesk.values.backend_image_tag, null)
   frontend_image_tag                   = try(var.helpdesk.values.frontend_image_tag, null)
