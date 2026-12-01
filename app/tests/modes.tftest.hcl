@@ -539,3 +539,16 @@ run "destroy_waits_for_the_gateway_load_balancer" {
     error_message = "the destroy waits 5 minutes between the Helm release and the SSL policy"
   }
 }
+
+run "destroy_wait_is_set_from_helpdesk_values" {
+  command = plan
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "admin@example.com", gateway_destroy_wait = "2m" }, provides = {} }
+  }
+
+  assert {
+    condition     = module.helpdesk.gateway_lb_cleanup_wait == "2m"
+    error_message = "helpdesk.values.gateway_destroy_wait reaches the module"
+  }
+}

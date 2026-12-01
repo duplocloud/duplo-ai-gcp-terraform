@@ -284,7 +284,7 @@ gcloud filestore instances list --project <project> --filter='labels.duplocloud-
 gcloud filestore instances delete <instance> --location <zone> --project <project>
 ```
 
-The `app` destroy pauses for `gateway_destroy_wait` (5 minutes by default) after removing the Helm release: GKE
+The `app` destroy pauses for `helpdesk.values.gateway_destroy_wait` (5 minutes by default) after removing the Helm release: GKE
 deletes the Gateway's load balancer asynchronously, and the SSL policy and reserved IP can't be deleted until it is
 gone. If they still fail with `resourceInUseByAnotherResource`, run the destroy again.
 
