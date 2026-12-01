@@ -12,6 +12,7 @@ mock_provider "google" {
 mock_provider "helm" {}
 mock_provider "kubernetes" {}
 mock_provider "random" {}
+mock_provider "time" {}
 
 override_data {
   target = data.terraform_remote_state.platform
@@ -525,5 +526,16 @@ run "first_run_setup_vertex" {
   assert {
     condition     = module.helpdesk.llm_vertex_grants == { project_role = "roles/aiplatform.user", token_creator = "serviceAccount:hd-backend@acme-prod.iam.gserviceaccount.com" }
     error_message = "The Vertex service account calls Vertex, and only the backend may impersonate it."
+  }
+}
+
+# GKE deletes the Gateway's load balancer some minutes after the Helm release goes. The SSL policy can only be
+# deleted once the load balancer's HTTPS proxy is gone, so a destroy waits in between.
+run "destroy_waits_for_the_gateway_load_balancer" {
+  command = plan
+
+  assert {
+    condition     = module.helpdesk.gateway_lb_cleanup_wait == "5m"
+    error_message = "the destroy waits 5 minutes between the Helm release and the SSL policy"
   }
 }

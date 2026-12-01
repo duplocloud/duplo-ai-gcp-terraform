@@ -24,6 +24,7 @@ resource "helm_release" "helpdesk" {
 
   depends_on = [
     kubernetes_namespace_v1.this,
+    time_sleep.gateway_lb_cleanup,
     google_service_account_iam_member.this,
     google_project_iam_member.workload,
     # First-run setup's Vertex check runs as soon as the release installs; give its grants a head start.
