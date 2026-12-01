@@ -70,7 +70,6 @@ variable "gateway_destroy_wait" {
 }
 
 variable "chart_version" {
-  # The default chart release includes the filestore.* values that the filestore storage mode needs.
   description = "DuploCloud AI chart version"
   type        = string
   default     = "0.2.24"

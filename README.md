@@ -225,8 +225,8 @@ chart 0.2.19+), and renders the Slack backend when `helpdesk.values.slack_backen
 through `secrets`). The chart's own nightly MongoDB dump keeps its default volume, a Persistent Disk in the
 cluster's default class, never a Filestore instance.
 
-The default chart release includes the `filestore.*` values that the `filestore` storage mode needs. With an
-older chart that has no `filestore.*` values, use the `existing` or `incluster` storage mode.
+Every storage mode uses only chart values that all supported chart releases accept: `filestore` and `existing`
+set `backend.persistence.storageClass` (plus `size` for a new Filestore), `incluster` turns on `nfs-server`.
 
 ## Resource naming
 

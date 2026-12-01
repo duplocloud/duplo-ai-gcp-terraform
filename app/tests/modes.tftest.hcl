@@ -57,16 +57,12 @@ run "storage_new_filestore" {
     error_message = "The chart's names are set explicitly, matching the chart's own rule for this release name."
   }
   assert {
-    condition = yamldecode(module.helpdesk.values).filestore == {
-      enabled      = true
-      size         = "100Gi"
-      storageClass = { create = false, name = "hd-gke-filestore" }
-    }
-    error_message = "The chart uses the class from modules/storage at the 100Gi default instead of creating its own."
+    condition     = yamldecode(module.helpdesk.values).backend.persistence == { storageClass = "hd-gke-filestore", size = "100Gi" }
+    error_message = "The backend claim uses the class from modules/storage at the 100Gi default."
   }
   assert {
-    condition     = !can(yamldecode(module.helpdesk.values).backend.persistence.storageClass)
-    error_message = "The chart refuses backend.persistence.storageClass together with filestore.enabled."
+    condition     = !can(yamldecode(module.helpdesk.values).filestore) && !can(yamldecode(module.helpdesk.values)["nfs-server"])
+    error_message = "No chart release has filestore.* values, and the in-cluster NFS server stays off."
   }
   assert {
     condition     = yamldecode(module.helpdesk.values).duploAgent.persistence == { existingClaim = "duplo-ai-helpdesk-backend" }
@@ -87,7 +83,7 @@ run "storage_new_filestore_size" {
   }
 
   assert {
-    condition     = yamldecode(module.helpdesk.values).filestore.size == "2Ti"
+    condition     = yamldecode(module.helpdesk.values).backend.persistence.size == "2Ti"
     error_message = "The size option changes the Filestore size."
   }
   assert {
