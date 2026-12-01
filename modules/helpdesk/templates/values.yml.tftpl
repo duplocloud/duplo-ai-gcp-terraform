@@ -21,6 +21,14 @@ backend:
   persistence:
     storageClass: ${storage_class_name}
 %{ endif ~}
+%{ if storage_mode == "filestore" ~}
+  # New Filestore (Basic HDD): the class comes from modules/storage, and the CSI driver creates one instance when
+  # this claim binds; the agent shares it. The class's Retain keeps the instance after a destroy. Set through the
+  # chart's generic persistence values, which every chart release accepts.
+  persistence:
+    storageClass: ${storage_class_name}
+    size: ${filestore_size}
+%{ endif ~}
   serviceAccount:
     name: ${backend_ksa}
     annotations:
@@ -63,16 +71,6 @@ duploAgent:
       value: ${project_id}
   dind:
     enabled: false
-%{ if storage_mode == "filestore" ~}
-# New Filestore (Basic HDD): the class comes from modules/storage, and the CSI driver creates one instance when the
-# backend volume binds; the agent shares that volume. The class's Retain keeps the instance after a destroy.
-filestore:
-  enabled: true
-  size: ${filestore_size}
-  storageClass:
-    create: false
-    name: ${storage_class_name}
-%{ endif ~}
 %{ if storage_mode == "incluster" ~}
 # The chart's NFS server on a Persistent Disk. Its StorageClass is cluster-scoped, so it is named per install.
 nfs-server:

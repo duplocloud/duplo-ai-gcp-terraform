@@ -1,6 +1,6 @@
 # The RWX storage DuploCloud AI mounts:
-#   filestore: the Filestore StorageClass (Basic HDD) here; the DuploCloud AI chart uses it (filestore.storageClass.create
-#              false) and the GKE Filestore CSI driver creates one instance when the backend volume binds
+#   filestore: the Filestore StorageClass (Basic HDD) here; the DuploCloud AI chart's backend claim uses it
+#              (backend.persistence.storageClass) and the GKE Filestore CSI driver creates one instance when it binds
 #   existing:  volumes are subdirectories of an existing Filestore share, served by an NFS provisioner
 #   incluster: nothing here; the DuploCloud AI chart runs its own NFS server
 locals {
