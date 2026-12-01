@@ -17,7 +17,7 @@ resource "google_compute_ssl_policy" "this" {
 # ("resourceInUseByAnotherResource"). The release depends on this, so a destroy removes the release, waits, and
 # only then deletes the policy and the address. Creating it does not wait.
 resource "time_sleep" "gateway_lb_cleanup" {
-  destroy_duration = "5m"
+  destroy_duration = var.gateway_destroy_wait
 
   depends_on = [google_compute_ssl_policy.this, google_compute_global_address.gateway]
 }

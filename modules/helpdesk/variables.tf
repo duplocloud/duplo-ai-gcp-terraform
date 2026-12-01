@@ -57,6 +57,18 @@ variable "namespace" {
   }
 }
 
+variable "gateway_destroy_wait" {
+  description = "How long a destroy waits after removing the Helm release, for GKE to delete the Gateway's load balancer, before deleting the SSL policy and the reserved IP (a duration such as 5m)"
+  type        = string
+  default     = "5m"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^[0-9]+[smh]$", var.gateway_destroy_wait))
+    error_message = "gateway_destroy_wait must be a duration such as 300s, 5m or 1h."
+  }
+}
+
 variable "chart_version" {
   # The default chart release includes the filestore.* values that the filestore storage mode needs.
   description = "DuploCloud AI chart version"

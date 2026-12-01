@@ -72,6 +72,6 @@ output "llm_vertex_grants" {
 }
 
 output "gateway_lb_cleanup_wait" {
-  description = "How long a destroy waits between removing the Helm release and deleting the SSL policy and address"
+  description = "How long a destroy waits between removing the Helm release and deleting the SSL policy and address (gateway_destroy_wait; read by the tests)"
   value       = time_sleep.gateway_lb_cleanup.destroy_duration
 }

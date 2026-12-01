@@ -64,8 +64,8 @@ state with `terraform_remote_state`.
 - Vertex AI access in the project to the Anthropic Claude models DuploCloud AI uses (enable them in Vertex AI Model
   Garden). The `platform` root enables the Vertex AI API. On a fresh install the chart's first-run setup creates a
   Vertex LLM provider so the first ticket works. It tries Claude Sonnet 5.5 and Opus 5.5 first, then Sonnet 5,
-  Sonnet 4.6, Opus 4.8 and Haiku 4.5, and registers only the models that answer (charts with first-run setup's
-  per-model check). If none answers, its log (`kubectl logs -n <namespace> job/<release>-first-run-setup`) says so
+  Sonnet 4.6, Opus 4.8 and Haiku 4.5, and registers only the models that answer (DuploCloud AI chart 1.0.0 and
+  later). If none answers, its log (`kubectl logs -n <namespace> job/<release>-first-run-setup`) says so
   and the install still succeeds without an LLM.
 - Google credentials for the target project with these roles:
 
@@ -284,6 +284,10 @@ gcloud filestore instances list --project <project> --filter='labels.duplocloud-
 gcloud filestore instances delete <instance> --location <zone> --project <project>
 ```
 
+The `app` destroy pauses for `gateway_destroy_wait` (5 minutes by default) after removing the Helm release: GKE
+deletes the Gateway's load balancer asynchronously, and the SSL policy and reserved IP can't be deleted until it is
+gone. If they still fail with `resourceInUseByAnotherResource`, run the destroy again.
+
 If deleting the VPC fails with `already being used by ... networkEndpointGroups/k8s1-...`, delete the
 leftover network endpoint groups and retry:
 
@@ -301,6 +305,10 @@ gcloud compute network-endpoint-groups list --filter='network~/<cluster_name>-vp
   Neither gets project-wide token creator. A dedicated `<cluster>-llm-vertex` service account (`roles/aiplatform.user`)
   backs the Vertex LLM provider that first-run setup creates; only the backend may impersonate it.
 - HTTPS-only Gateway with a TLS 1.2+ `MODERN` SSL policy and a Google-managed certificate.
+- The agent container runs with `appArmorProfile: Unconfined`. Container-Optimized OS enforces AppArmor, and
+  containerd's default profile denies the mounts the agent's bwrap command sandbox needs. The sandbox itself keeps
+  the commands it runs isolated (read-only `/`, their own namespaces); the chart's capabilities and seccomp profile
+  are unchanged.
 - Hardened GKE: Shielded nodes on Container-Optimized OS, kubelet read-only port off, insecure RBAC bindings
   blocked, optional CMEK for Secrets (`cluster.values.cmek_key`), optional authorized networks.
 - Secrets enter only through the sensitive `secrets` variable; nothing is written to local files, and the
