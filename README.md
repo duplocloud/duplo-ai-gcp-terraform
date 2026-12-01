@@ -75,7 +75,7 @@ state with `terraform_remote_state`.
 | `roles/compute.admin` | VPC, subnets, router, NAT, firewall, reserved IP, SSL policy |
 | `roles/container.admin` | GKE cluster and node pool, Kubernetes and Helm resources (also on an adopted cluster) |
 | `roles/file.editor` | The Filestore instance the CSI driver creates (`filestore` storage mode) |
-| `roles/storage.admin` | Only when upgrading a deployment from a release with the buckets layer: removing the backend's access to those buckets |
+| `roles/storage.admin` | The state bucket, when DuploCloud Cloud Setup creates it; and when upgrading a deployment from a release with the buckets layer, removing the backend's access to those buckets |
 | `roles/iam.serviceAccountAdmin` | Node and workload service accounts, Workload Identity bindings |
 | `roles/iam.serviceAccountUser` | Attaching the node service account to the node pool |
 | `roles/resourcemanager.projectIamAdmin` | Project IAM bindings for those service accounts |
