@@ -63,9 +63,10 @@ state with `terraform_remote_state`.
 - A DuploCloud AI license token (passed as `secrets.licensing_token`).
 - Vertex AI access in the project to the Anthropic Claude models DuploCloud AI uses (enable them in Vertex AI Model
   Garden). The `platform` root enables the Vertex AI API. On a fresh install the chart's first-run setup creates a
-  Vertex LLM provider (`claude-sonnet-4-6`, `claude-opus-4-8`, `claude-haiku-4-5@20251001`) so the first ticket works.
-  It checks Claude answers first; if the models aren't enabled, its log (`kubectl logs -n <namespace>
-  job/<release>-first-run-setup`) says so and the install still succeeds without an LLM.
+  Vertex LLM provider so the first ticket works. It tries Claude Sonnet 5.5 and Opus 5.5 first, then Sonnet 5,
+  Sonnet 4.6, Opus 4.8 and Haiku 4.5, and registers only the models that answer (charts with first-run setup's
+  per-model check). If none answers, its log (`kubectl logs -n <namespace> job/<release>-first-run-setup`) says so
+  and the install still succeeds without an LLM.
 - Google credentials for the target project with these roles:
 
 | Role | Needed for |
@@ -80,6 +81,7 @@ state with `terraform_remote_state`.
 | `roles/resourcemanager.projectIamAdmin` | Project IAM bindings for those service accounts |
 | `roles/dns.admin` | Records in the Cloud DNS zone (on the zone's project) |
 | `roles/certificatemanager.owner` | Certificate, DNS authorizations, certificate map |
+| `roles/aiplatform.user` | Only with DuploCloud Cloud Setup, which checks Claude answers on Vertex AI as this account before installing |
 
 ## Helm chart
 
