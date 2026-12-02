@@ -553,3 +553,26 @@ run "destroy_wait_is_set_from_helpdesk_values" {
     error_message = "helpdesk.values.gateway_destroy_wait reaches the module"
   }
 }
+
+# Chart 1.0.0 runs the analytics collector by default, so the values always say whether it runs (DUPLOAI-5913).
+run "collector_on_by_default" {
+  command = apply
+
+  assert {
+    condition     = yamldecode(module.helpdesk.values).collector.enabled == true
+    error_message = "the collector runs by default"
+  }
+}
+
+run "collector_off" {
+  command = apply
+
+  variables {
+    helpdesk = { mode = "create", values = { local_admin_email = "admin@example.com", helpdesk_analytics_collector_enabled = false }, provides = {} }
+  }
+
+  assert {
+    condition     = yamldecode(module.helpdesk.values).collector == { enabled = false }
+    error_message = "turning the collector off must render collector.enabled: false; chart 1.0.0 runs it when the key is absent"
+  }
+}
