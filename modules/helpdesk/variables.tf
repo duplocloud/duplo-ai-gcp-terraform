@@ -72,7 +72,7 @@ variable "gateway_destroy_wait" {
 variable "chart_version" {
   description = "DuploCloud AI chart version"
   type        = string
-  default     = "0.2.24"
+  default     = "1.0.0"
   nullable    = false
 }
 

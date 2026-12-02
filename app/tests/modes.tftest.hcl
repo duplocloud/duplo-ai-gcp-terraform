@@ -49,6 +49,11 @@ run "storage_new_filestore" {
   command = apply
 
   assert {
+    condition     = module.helpdesk.chart_version == "1.0.0"
+    error_message = "chart_version must default to helpdesk chart 1.0.0"
+  }
+
+  assert {
     condition     = output.storage_class_name == "hd-gke-filestore"
     error_message = "New Filestore mode names the class after the deployment."
   }
