@@ -131,9 +131,10 @@ slackBackend:
       helpdeskDefaultAgent: "${slack_helpdesk_default_agent}"
       helpdeskDefaultWorkspace: "${slack_helpdesk_default_workspace}"
 %{ endif ~}
-%{ if collector_enabled ~}
+# Always rendered: chart 1.0.0 runs the collector unless told otherwise.
 collector:
-  enabled: true
+  enabled: ${collector_enabled}
+%{ if collector_enabled ~}
   product:
     instance: ${deployment_name}
   serviceAccount:
