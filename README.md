@@ -85,7 +85,7 @@ state with `terraform_remote_state`.
 
 ## Helm chart
 
-The `app` root installs the DuploCloud AI Helm chart, which is still published as `oci://quay.io/duplocloud/helpdesk`,
+The `app` root installs the DuploCloud AI Helm chart, which is published as `oci://quay.io/duplocloud/duplo-ai`,
 at the version set by `helpdesk.values.chart_version`. The chart's source is at
 [github.com/duplocloud/duplo-ai-helm](https://github.com/duplocloud/duplo-ai-helm).
 

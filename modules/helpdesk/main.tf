@@ -1,7 +1,7 @@
 resource "helm_release" "helpdesk" {
   name       = var.release_name
   repository = "oci://quay.io/duplocloud"
-  chart      = "helpdesk"
+  chart      = "duplo-ai"
   version    = var.chart_version
   namespace  = var.namespace
   timeout    = 900
