@@ -75,3 +75,12 @@ output "gateway_lb_cleanup_wait" {
   description = "How long a destroy waits between removing the Helm release and deleting the SSL policy and address (gateway_destroy_wait; read by the tests)"
   value       = time_sleep.gateway_lb_cleanup.destroy_duration
 }
+
+output "upgrader_collector_rbac" {
+  description = "Chart, version, and RBAC flags this module applies to helpdesk-upgrader (read by the tests)"
+  value = {
+    chart   = helm_release.upgrader_collector_rbac.chart
+    version = helm_release.upgrader_collector_rbac.version
+    set     = { for s in helm_release.upgrader_collector_rbac.set : s.name => s.value }
+  }
+}
