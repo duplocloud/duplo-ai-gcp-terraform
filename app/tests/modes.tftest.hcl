@@ -10,7 +10,34 @@ mock_provider "google" {
   }
 }
 mock_provider "helm" {}
-mock_provider "kubernetes" {}
+# Mock-only: the upgrader CronJob is only known after the bootstrap hook installs it.
+mock_provider "kubernetes" {
+  mock_data "kubernetes_resource" {
+    defaults = {
+      object = {
+        metadata = {
+          labels = {
+            "helm.sh/chart"             = "helpdesk-upgrader-0.6.28"
+            "app.kubernetes.io/version" = "0.6.28"
+          }
+        }
+        spec = {
+          jobTemplate = {
+            spec = {
+              template = {
+                spec = {
+                  containers = [{
+                    image = "quay.io/duplocloud/duplo-helpdesk-upgrader:0.6.28"
+                  }]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 mock_provider "random" {}
 mock_provider "time" {}
 
