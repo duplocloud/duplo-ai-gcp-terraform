@@ -77,7 +77,7 @@ variable "chart_version" {
 }
 
 variable "upgrader_collector_rbac" {
-  description = "Turn on the collector Kubernetes grants on the hook-installed upgrader. Set false when the chart has no upgrader hook."
+  description = "Collector grants on the hook upgrader. False only with no upgrader hook. After apply, false uninstalls helpdesk-upgrader."
   type        = bool
   default     = true
   nullable    = false
