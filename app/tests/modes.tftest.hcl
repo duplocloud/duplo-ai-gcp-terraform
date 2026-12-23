@@ -10,7 +10,34 @@ mock_provider "google" {
   }
 }
 mock_provider "helm" {}
-mock_provider "kubernetes" {}
+# Mock-only: the upgrader CronJob is only known after the bootstrap hook installs it.
+mock_provider "kubernetes" {
+  mock_data "kubernetes_resource" {
+    defaults = {
+      object = {
+        metadata = {
+          labels = {
+            "helm.sh/chart"             = "helpdesk-upgrader-0.6.28"
+            "app.kubernetes.io/version" = "0.6.28"
+          }
+        }
+        spec = {
+          jobTemplate = {
+            spec = {
+              template = {
+                spec = {
+                  containers = [{
+                    image = "quay.io/duplocloud/duplo-helpdesk-upgrader:0.6.28"
+                  }]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
 mock_provider "random" {}
 mock_provider "time" {}
 
@@ -562,6 +589,21 @@ run "collector_on_by_default" {
     condition     = yamldecode(module.helpdesk.values).collector.enabled == true
     error_message = "the collector runs by default"
   }
+  assert {
+    condition = module.helpdesk.upgrader_collector_rbac.set == {
+      "rbac.clusterScope"                          = "true"
+      "rbac.clusterScopeExtensions.collectorK8s"   = "true"
+      "rbac.namespaceScopeExtensions.collectorK8s" = "true"
+    }
+    error_message = "the default collector install turns clusterScope and both collectorK8s flags on"
+  }
+  assert {
+    condition = (
+      module.helpdesk.upgrader_collector_rbac.chart == "helpdesk-upgrader"
+      && module.helpdesk.upgrader_collector_rbac.version == "0.6.28"
+    )
+    error_message = "a live helpdesk-upgrader image keeps the helpdesk-upgrader chart path and the installed version"
+  }
 }
 
 run "collector_off" {
@@ -574,5 +616,76 @@ run "collector_off" {
   assert {
     condition     = yamldecode(module.helpdesk.values).collector == { enabled = false }
     error_message = "turning the collector off must render collector.enabled: false; chart 1.0.0 runs it when the key is absent"
+  }
+  assert {
+    condition = module.helpdesk.upgrader_collector_rbac.set == {
+      "rbac.clusterScope"                          = "false"
+      "rbac.clusterScopeExtensions.collectorK8s"   = "false"
+      "rbac.namespaceScopeExtensions.collectorK8s" = "false"
+    }
+    error_message = "turning the collector off leaves clusterScope and both collectorK8s flags off"
+  }
+}
+
+# A self-upgrade can move the live image to duplo-ai-upgrader. Chart.yaml name stays helpdesk-upgrader, so the
+# helm.sh/chart label stays helpdesk-upgrader-[version], and the module has to pick the new OCI chart path.
+run "self_upgraded_upgrader_picks_new_chart" {
+  command = apply
+
+  override_data {
+    target = module.helpdesk.data.kubernetes_resource.helpdesk_upgrader[0]
+    values = {
+      object = {
+        metadata = {
+          labels = {
+            "helm.sh/chart"             = "helpdesk-upgrader-1.0.4"
+            "app.kubernetes.io/version" = "1.0.4"
+          }
+        }
+        spec = {
+          jobTemplate = {
+            spec = {
+              template = {
+                spec = {
+                  containers = [{
+                    image = "quay.io/duplocloud/duplo-ai-upgrader:1.0.4"
+                  }]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      module.helpdesk.upgrader_collector_rbac.chart == "duplo-ai-upgrader-chart"
+      && module.helpdesk.upgrader_collector_rbac.version == "1.0.4"
+    )
+    error_message = "a live duplo-ai-upgrader image selects duplo-ai-upgrader-chart and keeps the installed version"
+  }
+}
+
+# Chart 0.2.24 has no upgrader hook, so the CronJob is absent. The data source
+# fails the plan on a missing object, and this flag skips that read.
+run "chart_without_upgrader_hook" {
+  command = plan
+
+  variables {
+    helpdesk = {
+      mode = "create"
+      values = {
+        local_admin_email       = "admin@example.com"
+        chart_version           = "0.2.24"
+        upgrader_collector_rbac = false
+      }
+    }
+  }
+
+  assert {
+    condition     = module.helpdesk.chart_version == "0.2.24" && module.helpdesk.upgrader_collector_rbac == null
+    error_message = "upgrader_collector_rbac = false must skip the collector RBAC upgrade"
   }
 }

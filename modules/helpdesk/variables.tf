@@ -76,6 +76,13 @@ variable "chart_version" {
   nullable    = false
 }
 
+variable "upgrader_collector_rbac" {
+  description = "Collector grants on the hook upgrader. False only with no upgrader hook. After apply, false uninstalls helpdesk-upgrader."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 variable "storage" {
   description = "Shared storage from modules/storage: mode (filestore, existing or incluster), the StorageClass name, and the mode's settings"
   type = object({
