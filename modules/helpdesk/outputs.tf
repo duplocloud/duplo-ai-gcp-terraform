@@ -77,10 +77,10 @@ output "gateway_lb_cleanup_wait" {
 }
 
 output "upgrader_collector_rbac" {
-  description = "Chart, version, and RBAC flags this module applies to helpdesk-upgrader (read by the tests)"
-  value = {
-    chart   = helm_release.upgrader_collector_rbac.chart
-    version = helm_release.upgrader_collector_rbac.version
-    set     = { for s in helm_release.upgrader_collector_rbac.set : s.name => s.value }
-  }
+  description = "Chart, version, and RBAC flags applied to helpdesk-upgrader, or null when skipped (read by the tests)"
+  value = try({
+    chart   = helm_release.upgrader_collector_rbac[0].chart
+    version = helm_release.upgrader_collector_rbac[0].version
+    set     = { for s in helm_release.upgrader_collector_rbac[0].set : s.name => s.value }
+  }, null)
 }

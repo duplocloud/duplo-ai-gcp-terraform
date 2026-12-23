@@ -76,6 +76,13 @@ variable "chart_version" {
   nullable    = false
 }
 
+variable "upgrader_collector_rbac" {
+  description = "Turn on the collector Kubernetes grants on the hook-installed upgrader. Set false when the chart has no upgrader hook."
+  type        = bool
+  default     = true
+  nullable    = false
+}
+
 variable "storage" {
   description = "Shared storage from modules/storage: mode (filestore, existing or incluster), the StorageClass name, and the mode's settings"
   type = object({

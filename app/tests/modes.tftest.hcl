@@ -633,7 +633,7 @@ run "self_upgraded_upgrader_picks_new_chart" {
   command = apply
 
   override_data {
-    target = module.helpdesk.data.kubernetes_resource.helpdesk_upgrader
+    target = module.helpdesk.data.kubernetes_resource.helpdesk_upgrader[0]
     values = {
       object = {
         metadata = {
@@ -665,5 +665,27 @@ run "self_upgraded_upgrader_picks_new_chart" {
       && module.helpdesk.upgrader_collector_rbac.version == "1.0.4"
     )
     error_message = "a live duplo-ai-upgrader image selects duplo-ai-upgrader-chart and keeps the installed version"
+  }
+}
+
+# Chart 0.2.24 has no upgrader hook, so the CronJob is absent. The data source
+# fails the plan on a missing object, and this flag skips that read.
+run "chart_without_upgrader_hook" {
+  command = plan
+
+  variables {
+    helpdesk = {
+      mode = "create"
+      values = {
+        local_admin_email       = "admin@example.com"
+        chart_version           = "0.2.24"
+        upgrader_collector_rbac = false
+      }
+    }
+  }
+
+  assert {
+    condition     = module.helpdesk.chart_version == "0.2.24" && module.helpdesk.upgrader_collector_rbac == null
+    error_message = "upgrader_collector_rbac = false must skip the collector RBAC upgrade"
   }
 }
